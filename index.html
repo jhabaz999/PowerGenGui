@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Khaldoon · GridSight — Generation Planning &amp; Site Modeler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --void:#070C12; --base:#0A121B; --panel:#0E1822; --raised:#13202D; --raised2:#172A3A;
+  --line:#21364A; --line2:#2C455C;
+  --ink:#EAF1F7; --dim:#8DA2B6; --faint:#56697D;
+  --amber:#FFB23E; --amber-soft:rgba(255,178,62,.14); --cyan:#5BD0E6; --cyan-soft:rgba(91,208,230,.12);
+  --good:#5FD08A; --bad:#E8694A;
+  --solar:#F6B73C; --wind:#5BD0E6; --hydro:#4F86F7; --gas:#E8694A; --coal:#9C938B; --bio:#74B36A;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --disp:'Chakra Petch','Inter',sans-serif; --body:'Inter',system-ui,sans-serif;
+  --rad:14px; --rad-s:9px; --shadow:0 24px 60px -28px rgba(0,0,0,.85),0 2px 0 rgba(255,255,255,.02) inset;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--void); color:var(--ink); font-family:var(--body); font-size:14px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; min-height:100vh; position:relative; overflow-x:hidden;
+}
+/* ambient blueprint background */
+.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+   radial-gradient(900px 600px at 78% -8%, rgba(255,178,62,.10), transparent 60%),
+   radial-gradient(820px 620px at 6% 108%, rgba(91,208,230,.10), transparent 60%),
+   linear-gradient(180deg,#0A121B 0%, #070C12 100%);}
+.bgfx::before{content:"";position:absolute;inset:0;opacity:.5;
+  background-image:linear-gradient(rgba(91,208,230,.05) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(91,208,230,.05) 1px,transparent 1px);
+  background-size:46px 46px;mask:radial-gradient(120% 100% at 50% 0%,#000 35%,transparent 92%);}
+.bgfx::after{content:"";position:absolute;inset:0;opacity:.4;
+  background-image:repeating-radial-gradient(circle at 30% 120%, transparent 0 58px, rgba(255,178,62,.05) 58px 60px);}
+
+h1,h2,h3,.eyebrow,.tabbtn,.chip,.dim-label,.stat .k{font-family:var(--disp)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);font-weight:600}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;
+  padding:13px 26px;background:rgba(10,18,27,.72);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.glyph{width:32px;height:32px;border-radius:7px;position:relative;flex:none;
+  background:conic-gradient(from 210deg,var(--solar),var(--wind),var(--hydro),var(--bio),var(--solar));
+  box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 6px 16px -6px rgba(255,178,62,.5)}
+.glyph::after{content:"";position:absolute;inset:6px;border-radius:3px;background:var(--void)}
+.glyph::before{content:"";position:absolute;inset:11px;border-radius:1px;background:var(--amber)}
+.wordmark{font-family:var(--disp);font-weight:700;font-size:16px;letter-spacing:.08em}
+.wordmark b{color:var(--amber)} .wordmark span{color:var(--dim);font-weight:500}
+.byline{margin-left:auto;font-family:var(--disp);font-size:10.5px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase}
+.byline b{color:var(--dim)}
+
+.wrap{max-width:1240px;margin:0 auto;padding:30px 26px 70px}
+
+/* ---------- INPUT CONSOLE ---------- */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:start;margin-bottom:8px}
+.hero-copy .eyebrow{margin-bottom:14px}
+.hero-copy h1{font-size:40px;line-height:1.04;letter-spacing:-.01em;font-weight:700}
+.hero-copy h1 .mark{color:var(--amber)}
+.hero-copy p{color:var(--dim);font-size:15px;max-width:46ch;margin-top:14px}
+.flow{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.flow .step{display:flex;align-items:center;gap:9px;font-family:var(--disp);font-size:12px;color:var(--dim);
+  background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:7px 14px}
+.flow .step b{font-family:var(--mono);color:var(--amber);font-size:11px}
+.flow .arr{color:var(--faint);align-self:center}
+
+.console{background:linear-gradient(180deg,rgba(23,42,58,.55),rgba(14,24,34,.85));
+  border:1px solid var(--line2);border-radius:var(--rad);box-shadow:var(--shadow);overflow:hidden}
+.console-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 18px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.015)}
+.console-head .eyebrow{color:var(--cyan)}
+.console-body{padding:6px 18px 18px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.chip{font-family:var(--disp);font-size:11.5px;letter-spacing:.04em;color:var(--dim);cursor:pointer;
+  background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:7px 11px;transition:.16s}
+.chip:hover{border-color:var(--line2);color:var(--ink)}
+.chip.on{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+
+.grp{margin-top:16px}
+.grp > .glabel{display:flex;align-items:center;gap:8px;font-family:var(--disp);font-size:11px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.grp > .glabel::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.field{margin-bottom:13px}
+.field .top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:5px}
+.field .top .name{color:var(--ink)}
+.field .top .name .u{color:var(--faint);font-size:11.5px}
+.field .top .val{font-family:var(--mono);font-weight:600;color:var(--amber);font-size:13.5px}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;
+  background:linear-gradient(90deg,var(--cyan),var(--line2));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--ink);border:3px solid var(--amber);cursor:pointer;box-shadow:0 0 0 4px rgba(255,178,62,.12)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--ink);border:3px solid var(--amber);cursor:pointer}
+
+.runbtn{width:100%;margin-top:20px;padding:15px;border:none;border-radius:var(--rad-s);cursor:pointer;
+  font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.05em;color:#1A1305;
+  background:linear-gradient(180deg,#FFC766,#FFB23E);box-shadow:0 12px 30px -12px rgba(255,178,62,.7);
+  transition:.16s;display:flex;align-items:center;justify-content:center;gap:10px}
+.runbtn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+.runbtn:active{transform:translateY(0)}
+
+/* ---------- RESULTS ---------- */
+#results{display:none}
+.res-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.res-top h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.ghost{font-family:var(--disp);font-size:12.5px;letter-spacing:.04em;color:var(--dim);cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 16px;transition:.16s}
+.ghost:hover{border-color:var(--line2);color:var(--ink)}
+
+/* hero 3D viewer */
+.viewer-shell{position:relative;border:1px solid var(--line2);border-radius:var(--rad);overflow:hidden;
+  background:linear-gradient(180deg,#0c1722,#0a121b);box-shadow:var(--shadow);margin-bottom:16px}
+#viewer{display:block;width:100%;height:540px;cursor:grab;touch-action:none}
+#viewer:active{cursor:grabbing}
+#viewerFallback{display:none;padding:16px}
+.v-overlay{position:absolute;top:16px;left:16px;max-width:min(420px,72%);
+  background:rgba(8,14,20,.74);backdrop-filter:blur(12px);border:1px solid var(--line2);
+  border-left:3px solid var(--good);border-radius:12px;padding:16px 18px;pointer-events:none}
+.v-overlay .tag{display:inline-block;font-family:var(--disp);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--good);border:1px solid var(--good);border-radius:5px;padding:3px 8px;margin-bottom:9px}
+.v-overlay h3{font-family:var(--disp);font-size:23px;font-weight:700;line-height:1.1;margin-bottom:5px}
+.v-overlay p{color:var(--dim);font-size:12.5px;line-height:1.5}
+.v-overlay .ostats{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap}
+.v-overlay .ostats div{font-family:var(--mono)}
+.v-overlay .ostats .n{font-size:16px;font-weight:600;color:var(--ink)}
+.v-overlay .ostats .l{font-size:10px;color:var(--faint);letter-spacing:.05em;text-transform:uppercase;font-family:var(--disp)}
+.v-controls{position:absolute;bottom:14px;right:14px;display:flex;gap:8px}
+.v-controls button{font-family:var(--disp);font-size:11px;letter-spacing:.04em;color:var(--dim);cursor:pointer;
+  background:rgba(8,14,20,.7);backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:7px;padding:7px 11px}
+.v-controls button:hover{color:var(--ink);border-color:var(--cyan)}
+.v-hint{position:absolute;bottom:16px;left:16px;font-size:11px;color:var(--faint);font-family:var(--mono)}
+.v-legend{display:flex;flex-wrap:wrap;gap:8px 16px;padding:11px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:7px;vertical-align:1px}
+
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:6px 0 18px;flex-wrap:wrap;position:sticky;top:58px;
+  background:linear-gradient(180deg,var(--void),rgba(7,12,18,.5));backdrop-filter:blur(6px);z-index:20}
+.tabbtn{background:none;border:none;color:var(--dim);padding:11px 15px;font-size:13px;letter-spacing:.02em;cursor:pointer;
+  border-bottom:2px solid transparent;transition:.16s}
+.tabbtn:hover{color:var(--ink)}
+.tabbtn.on{color:var(--ink);border-bottom-color:var(--amber)}
+.page{display:none;animation:rise .3s ease}
+.page.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+.cardgrid{display:grid;gap:16px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:border-color .16s}
+.card:hover{border-color:var(--line2)}
+.card > h3{font-family:var(--disp);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:14px;
+  display:flex;align-items:center;gap:9px}
+.chartbox{position:relative;height:280px}
+
+/* suitability bars */
+.srow{margin-bottom:13px}
+.srow .lab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.srow .lab b{font-family:var(--mono);font-weight:600}
+.track{height:9px;background:var(--raised);border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.rankno{font-family:var(--disp);font-size:11px;color:var(--faint);width:20px;display:inline-block}
+
+/* spec sheet */
+.specgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.spec{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:13px 14px;position:relative;overflow:hidden}
+.spec::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cyan)}
+.spec .k{font-family:var(--disp);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.spec .v{font-family:var(--mono);font-size:18px;font-weight:600;margin-top:4px;color:var(--ink)}
+.spec .v small{font-size:11px;color:var(--dim);font-weight:400}
+.spec .note{font-size:11px;color:var(--faint);margin-top:3px}
+.callouts{margin-top:16px}
+.callouts h4{font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);margin-bottom:9px}
+.dimrow{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.dimrow .leader{flex:1;border-bottom:1px dotted var(--line2);height:1px}
+.dimrow .name{color:var(--dim)} .dimrow b{font-family:var(--mono);color:var(--ink)}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--faint);font-family:var(--disp);font-weight:500;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:7px 9px;border-bottom:1px solid var(--line)}
+td{padding:9px;border-bottom:1px solid #16222e;font-family:var(--mono);font-size:12.5px}
+td.t{font-family:var(--body);font-weight:500}
+tr:hover td{background:rgba(91,208,230,.03)}
+
+/* formulas */
+.fcat{margin-bottom:26px}
+.fcat > h3{font-family:var(--disp);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);
+  border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:14px}
+.frow{display:grid;grid-template-columns:200px 1fr;gap:18px;padding:13px 0;border-bottom:1px dashed var(--line);align-items:start}
+.frow .fname{font-family:var(--disp);font-size:13px;color:var(--ink);font-weight:500}
+.frow .fname .sym{font-family:var(--mono);color:var(--cyan);font-size:12px;display:block;margin-top:3px}
+.frow .fmath{overflow-x:auto}
+.frow .funits{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6}
+.frow .funits code{font-family:var(--mono);color:var(--cyan);background:var(--cyan-soft);padding:1px 5px;border-radius:4px}
+.katex{font-size:1.12em}
+
+footer{text-align:center;color:var(--faint);font-family:var(--disp);font-size:11px;letter-spacing:.1em;
+  padding:34px 0 8px;border-top:1px solid var(--line);margin-top:36px}
+
+@media(max-width:980px){
+  .hero{grid-template-columns:1fr;gap:22px} .hero-copy h1{font-size:32px}
+  .c2,.c3{grid-template-columns:1fr} #viewer{height:420px}
+  .frow{grid-template-columns:1fr;gap:8px}
+}
+@media(max-width:560px){.wrap{padding:22px 16px 60px}.v-overlay{max-width:84%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bgfx{display:none}}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+
+<div class="topbar">
+  <div class="brand"><div class="glyph"></div>
+    <div class="wordmark"><b>GRIDSIGHT</b> <span>/ generation planning &amp; site modeler</span></div>
+  </div>
+  <div class="byline">ENGINEERED BY <b>KHALDOON</b></div>
+</div>
+
+<div class="wrap">
+
+<!-- =================== INPUT =================== -->
+<section id="inputView">
+  <div class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">AI-assisted power-system planning</div>
+      <h1>From site conditions to the <span class="mark">optimal plant</span> — modeled to scale.</h1>
+      <p>Enter a region's climate, demand and priorities. A multi-criteria engine (AHP-weighted TOPSIS over LCOE, reliability, resource, emissions and capacity factor) returns the best generation technology, sizes it to forecast load, and renders the full engineering site — switchyard, transmission, SCADA, BESS and all — with real dimensions.</p>
+      <div class="flow">
+        <span class="step"><b>01</b> Inputs</span><span class="arr">→</span>
+        <span class="step"><b>02</b> Forecast &amp; rank</span><span class="arr">→</span>
+        <span class="step"><b>03</b> Sized plan</span><span class="arr">→</span>
+        <span class="step"><b>04</b> 3D site model</span>
+      </div>
+    </div>
+
+    <div class="console">
+      <div class="console-head"><div class="eyebrow">Site definition</div><div class="mono" style="font-size:11px;color:var(--faint)">// inputs</div></div>
+      <div class="console-body">
+        <div class="eyebrow" style="margin-top:8px">Load a regional profile</div>
+        <div class="seg" id="presetSeg"></div>
+        <div class="grp"><div class="glabel">Climate &amp; resource</div><div id="g_site"></div></div>
+        <div class="grp"><div class="glabel">Demand &amp; growth</div><div id="g_demand"></div></div>
+        <div class="grp"><div class="glabel">Priorities &amp; finance</div><div id="g_prefs"></div></div>
+        <button class="runbtn" id="runBtn">RUN ANALYSIS &nbsp;→&nbsp; RECOMMEND &amp; MODEL PLANT</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== RESULTS =================== -->
+<section id="results">
+  <div class="res-top">
+    <h2>Recommended generation plan &amp; engineering site model</h2>
+    <button class="ghost" id="backBtn">← Edit inputs</button>
+  </div>
+
+  <div class="viewer-shell">
+    <canvas id="viewer"></canvas>
+    <div id="viewerFallback"></div>
+    <div class="v-overlay" id="vOverlay"></div>
+    <div class="v-hint">drag · orbit&nbsp;&nbsp;scroll · zoom</div>
+    <div class="v-controls">
+      <button id="lblBtn">Labels: ON</button>
+      <button id="topBtn">Top view</button>
+      <button id="isoBtn">Iso view</button>
+    </div>
+    <div class="v-legend" id="vLegend"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tabbtn on" data-p="plan">Recommendation</button>
+    <button class="tabbtn" data-p="dims">Dimensions &amp; specs</button>
+    <button class="tabbtn" data-p="demand">Demand forecast</button>
+    <button class="tabbtn" data-p="econ">Economics</button>
+    <button class="tabbtn" data-p="formulas">Formula reference</button>
+  </div>
+
+  <div class="page on" id="p-plan">
+    <div class="cardgrid c2">
+      <div class="card"><h3>TOPSIS suitability ranking</h3><div id="suitBars"></div></div>
+      <div class="card"><h3>Why this technology</h3><div id="whyBox" style="font-size:13.5px;color:var(--dim);line-height:1.7"></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="p-dims">
+    <div class="card">
+      <h3 id="specTitle">Engineering specifications</h3>
+      <div class="specgrid" id="specGrid"></div>
+      <div class="callouts"><h4>Key structure dimensions (utility-scale standards)</h4><div id="dimList"></div></div>
+    </div>
+  </div>
+
+  <div class="page" id="p-demand">
+    <div class="card"><h3>Historical load &amp; forecast — Pₜ = P₀(1+r)ᵗ growth model</h3>
+      <div class="chartbox" style="height:330px"><canvas id="chDemand"></canvas></div></div>
+  </div>
+
+  <div class="page" id="p-econ">
+    <div class="cardgrid c2" style="margin-bottom:16px">
+      <div class="card"><h3>Levelized cost of energy</h3><div class="chartbox"><canvas id="chLcoe"></canvas></div></div>
+      <div class="card"><h3>CO₂ intensity</h3><div class="chartbox"><canvas id="chCo2"></canvas></div></div>
+    </div>
+    <div class="card"><h3>Full decision &amp; economics matrix</h3><div style="overflow-x:auto"><table id="econTable"></table></div></div>
+  </div>
+
+  <div class="page" id="p-formulas">
+    <div class="card"><h3>Power-generation planning — formula reference with units</h3>
+      <p style="color:var(--dim);font-size:13px;margin:-6px 0 18px">Every equation the engine uses, grouped by stage. These are the standard relations for resource assessment, demand, economics and multi-criteria selection.</p>
+      <div id="formulaBody"></div>
+    </div>
+  </div>
+</section>
+
+<footer>KHALDOON · GRIDSIGHT — POWER GENERATION PLANNING DECISION-SUPPORT SYSTEM · AHP + TOPSIS · 2026</footer>
+</div>
+
+<script>
+/* ============================================================
+   1. ENGINEERING MODEL
+============================================================ */
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const norm=(x,lo,hi)=>clamp((x-lo)/(hi-lo),0,1);
+const crf=(i,n)=>{const a=Math.pow(1+i,n);return i*a/(a-1)};
+const fmt=(x,d=0)=>(isFinite(x)?x:0).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+
+const TECH={
+  solar:{name:"Solar PV + BESS", color:"#F6B73C", capex:1050, fom:15, fuel:0,  co2:0.041, rel:0.42, life:30},
+  wind:{ name:"Wind Farm",       color:"#5BD0E6", capex:1450, fom:28, fuel:0,  co2:0.011, rel:0.46, life:25},
+  hydro:{name:"Hydroelectric",   color:"#4F86F7", capex:3200, fom:35, fuel:0,  co2:0.024, rel:0.86, life:50},
+  gas:{  name:"Natural Gas CC",  color:"#E8694A", capex:1100, fom:14, fuel:27, co2:0.410, rel:0.95, life:30},
+  coal:{ name:"Coal Thermal",    color:"#9C938B", capex:3500, fom:42, fuel:23, co2:0.950, rel:0.90, life:40},
+  bio:{  name:"Biomass",         color:"#74B36A", capex:3900, fom:46, fuel:34, co2:0.230, rel:0.80, life:30}
+};
+const FIELDS={
+  site:[
+    {id:"ghi", lab:"Solar irradiance (GHI)", u:"kWh/m²/day", min:3,max:7,step:.1,v:5.5},
+    {id:"wind",lab:"Mean wind speed @100 m", u:"m/s", min:3,max:11,step:.1,v:7.5},
+    {id:"hydro",lab:"Hydro potential (head×flow)", u:"0–100", min:0,max:100,step:1,v:10},
+    {id:"gasA",lab:"Gas pipeline access", u:"0–100", min:0,max:100,step:1,v:80},
+    {id:"temp",lab:"Peak summer temperature", u:"°C", min:25,max:50,step:1,v:39},
+    {id:"grid",lab:"Distance to transmission", u:"km", min:1,max:120,step:1,v:25},
+  ],
+  demand:[
+    {id:"pop", lab:"Population", u:"millions", min:.2,max:12,step:.1,v:1.5},
+    {id:"popG",lab:"Population growth", u:"%/yr", min:0,max:4,step:.1,v:1.8},
+    {id:"gdpG",lab:"GDP growth", u:"%/yr", min:0,max:5,step:.1,v:2.6},
+    {id:"load",lab:"Current average load", u:"MW", min:200,max:12000,step:50,v:1800},
+    {id:"lf",  lab:"Load factor", u:"%", min:40,max:85,step:1,v:62},
+  ],
+  prefs:[
+    {id:"wCost",lab:"Priority — cost", u:"weight", min:0,max:50,step:1,v:30},
+    {id:"wRel", lab:"Priority — reliability", u:"weight", min:0,max:50,step:1,v:20},
+    {id:"wRes", lab:"Priority — resource", u:"weight", min:0,max:50,step:1,v:25},
+    {id:"wEnv", lab:"Priority — environment", u:"weight", min:0,max:50,step:1,v:15},
+    {id:"dr",   lab:"Discount rate", u:"%", min:3,max:12,step:.5,v:7},
+    {id:"hz",   lab:"Planning horizon", u:"yr", min:10,max:25,step:1,v:15},
+  ]
+};
+const PRESETS={
+  "West Texas":{ghi:5.9,wind:8.7,hydro:5,gasA:95,temp:41,grid:38,pop:.9,popG:1.9,gdpG:2.8,load:1480,lf:62},
+  "Gulf Coast":{ghi:4.9,wind:7.1,hydro:10,gasA:98,temp:38,grid:9,pop:7.3,popG:1.5,gdpG:3.1,load:9650,lf:66},
+  "Pacific NW":{ghi:3.8,wind:6.4,hydro:92,gasA:55,temp:33,grid:14,pop:4.1,popG:1.2,gdpG:2.4,load:5200,lf:71},
+  "Arizona":{ghi:6.4,wind:5.2,hydro:15,gasA:70,temp:45,grid:22,pop:5.0,popG:1.7,gdpG:2.9,load:6100,lf:58},
+  "Appalachia":{ghi:4.1,wind:5.8,hydro:35,gasA:92,temp:34,grid:11,pop:3.4,popG:.4,gdpG:1.6,load:4300,lf:68},
+};
+
+function fieldHTML(f){return `<div class="field"><div class="top">
+  <span class="name">${f.lab} <span class="u">${f.u}</span></span><span class="val" id="v_${f.id}">${f.v}</span></div>
+  <input type="range" id="in_${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.v}"></div>`}
+g_site.innerHTML=FIELDS.site.map(fieldHTML).join("");
+g_demand.innerHTML=FIELDS.demand.map(fieldHTML).join("");
+g_prefs.innerHTML=FIELDS.prefs.map(fieldHTML).join("");
+document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',e=>{
+  document.getElementById('v_'+e.target.id.slice(3)).textContent=e.target.value;}));
+const seg=document.getElementById('presetSeg');
+Object.keys(PRESETS).forEach(k=>{const b=document.createElement('div');b.className='chip';b.textContent=k;
+  b.onclick=()=>{document.querySelectorAll('#presetSeg .chip').forEach(c=>c.classList.remove('on'));b.classList.add('on');
+    const p=PRESETS[k];Object.entries(p).forEach(([id,v])=>{const el=document.getElementById('in_'+id);
+      if(el){el.value=v;document.getElementById('v_'+id).textContent=v;}});};
+  seg.appendChild(b);});
+const val=id=>+document.getElementById('in_'+id).value;
+
+function analyze(){
+  const I={};[...FIELDS.site,...FIELDS.demand,...FIELDS.prefs].forEach(f=>I[f.id]=val(f.id));
+  const dr=I.dr/100, lf=I.lf/100, H=I.hz, ids=Object.keys(TECH);
+  // capacity factors from resource
+  const cf={
+    solar:clamp(.115+(I.ghi-3.5)*.052-Math.max(0,I.temp-35)*.001,.12,.31),
+    wind: clamp(.16+(I.wind-4)*.062,.14,.52),
+    hydro:clamp(.34+I.hydro/100*.36,.30,.70), gas:.87, coal:.74, bio:.65
+  };
+  const res={solar:norm(I.ghi,3.5,6.5),wind:norm(I.wind,4,10),hydro:I.hydro/100,
+             gas:I.gasA/100,coal:clamp(I.gasA/100*.6,.1,.7),bio:.35};
+  const rel=Object.fromEntries(ids.map(t=>[t,TECH[t].rel])); rel.hydro=clamp(.55+I.hydro/100*.4,.55,.92);
+  const L={}; ids.forEach(t=>{
+    const ann=TECH[t].capex*1000*crf(dr,TECH[t].life)+TECH[t].fom*1000;
+    const tie=I.grid*1.4e6*crf(dr,30)/(50*8760*cf[t]);
+    L[t]=ann/(8760*cf[t])+TECH[t].fuel+tie;
+  });
+  // demand forecast
+  const g=(I.popG*.6+I.gdpG*.5)/100, y0=2026, labels=[],hist=[],fc=[];
+  for(let t=-10;t<=H;t++){labels.push(y0+t);
+    const v=I.load*Math.pow(1+g,t)*(1+.0015*Math.max(0,I.temp-32)*Math.max(t,0));
+    hist.push(t<=0?+(v*(1+Math.sin(t*2.1)*.018)).toFixed(0):null);
+    fc.push(t>=0?+v.toFixed(0):null);}
+  const avgFut=fc[fc.length-1], peakNow=I.load/lf, peakFut=avgFut/lf;
+  const addPeak=(peakFut-peakNow)*1.15, addEnergy=(avgFut-I.load)*8760;
+  // TOPSIS
+  const M=ids.map(t=>[L[t],rel[t],Math.max(res[t],.02),TECH[t].co2,cf[t]]);
+  const wraw=[I.wCost,I.wRel,I.wRes,I.wEnv,10],ws=wraw.reduce((a,b)=>a+b,0)||1;
+  const w=wraw.map(x=>x/ws), ben=[false,true,true,false,true];
+  const den=Array(5).fill(0);M.forEach(r=>r.forEach((v,j)=>den[j]+=v*v));
+  const V=M.map(r=>r.map((v,j)=>v/Math.sqrt(den[j]||1)*w[j]));
+  const best=[],worst=[];for(let j=0;j<5;j++){const c=V.map(r=>r[j]);
+    best[j]=ben[j]?Math.max(...c):Math.min(...c);worst[j]=ben[j]?Math.min(...c):Math.max(...c);}
+  const ci=V.map(r=>{let dB=0,dW=0;r.forEach((v,j)=>{dB+=(v-best[j])**2;dW+=(v-worst[j])**2});
+    return Math.sqrt(dW)/((Math.sqrt(dB)+Math.sqrt(dW))||1);});
+  const ranked=ids.map((t,i)=>({t,ci:ci[i]})).sort((a,b)=>b.ci-a.ci);
+  // sizing & economics
+  const out={}; ids.forEach(t=>{
+    const mw=Math.max(addEnergy/(8760*cf[t]),addPeak*.2), en=mw*8760*cf[t];
+    const capex=mw*TECH[t].capex/1000, cash=(en*58-mw*TECH[t].fom*1000-en*TECH[t].fuel)/1e6;
+    let npv=-capex;for(let y=1;y<=25;y++)npv+=cash/Math.pow(1+dr,y);
+    out[t]={mw,en,capex,cash,npv,pb:cash>0?capex/cash:Infinity,co2:en*TECH[t].co2/1000};
+  });
+  const [a,b]=ranked, renew=new Set(["solar","wind","hydro"]);
+  const hybrid=renew.has(a.t)&&renew.has(b.t)&&(a.ci-b.ci)/a.ci<.10;
+  return {I,cf,res,rel,L,ranked,hybrid,labels,hist,fc,peakNow,peakFut,addPeak,addEnergy,out,H};
+}
+
+/* ============================================================
+   2. REALISTIC PLANT DIMENSIONS  (utility-scale standards)
+============================================================ */
+function plantSpecs(kind,mw){
+  const S=[],D=[]; // S = spec cards, D = dimension callouts
+  const push=(k,v,note="")=>S.push({k,v,note});
+  const dim=(name,v)=>D.push({name,v});
+  if(kind==="solar"||kind==="hybrid"){
+    const smw=kind==="hybrid"?mw*0.6:mw;
+    const modW=580, area=smw*2.0, mods=Math.round(smw*1e6/modW);
+    const trackers=Math.round(mods/52), inv=Math.ceil(smw/3.6);
+    push("PV modules",fmt(mods),"≈580 W bifacial, 22% eff.");
+    push("Single-axis trackers",fmt(trackers),"52 modules / tracker");
+    push("Land footprint",fmt(area,0)+" ha","≈2.0 ha/MWac");
+    push("Inverter stations",fmt(inv),"~3.6 MW each");
+    dim("PV module","2.28 × 1.13 m");
+    dim("Tracker torque-tube axis height","1.5 m");
+    dim("Tracker tilt range","±60°");
+    dim("Row pitch (GCR ≈ 0.35)","6.5 m");
+  }
+  if(kind==="wind"||kind==="hybrid"){
+    const wmw=kind==="hybrid"?mw*0.4:mw;
+    const perT=3.5, n=Math.max(3,Math.round(wmw/perT));
+    const D_rotor=130, hub=100, swept=Math.PI*D_rotor*D_rotor/4;
+    const fp=(n>0? (Math.ceil(Math.sqrt(n))*7*D_rotor):0);
+    push("Wind turbines",fmt(n),"3.5 MW class each");
+    push("Rotor swept area",fmt(swept,0)+" m²","per turbine");
+    push("Array footprint","~"+fmt(fp/1000,1)+" km grid","7 D × 4 D spacing");
+    push("Tip height","165 m","hub + rotor radius");
+    dim("Hub height","100 m");
+    dim("Rotor diameter","130 m");
+    dim("Tower base diameter","4.3 m");
+    dim("Downwind spacing","7 × rotor Ø ≈ 910 m");
+    dim("Cut-in / rated / cut-out","3 / 12 / 25 m/s");
+  }
+  if(kind==="hydro"){
+    push("Turbine units","3 × Francis","vertical shaft");
+    push("Rated head","90 m","gross");
+    push("Penstock diameter","6.5 m","steel-lined");
+    push("Reservoir area","~24 km²","full supply level");
+    dim("Dam height","90 m");
+    dim("Crest length","420 m");
+    dim("Spillway design flow","2,800 m³/s");
+    dim("Powerhouse footprint","34 × 15 m");
+  }
+  if(kind==="gas"||kind==="coal"||kind==="bio"){
+    const stack=kind==="coal"?"120 m":kind==="gas"?"65 m":"75 m";
+    const ct=kind==="coal"?"165 m (hyperbolic)":"45 m (mechanical-draft cells)";
+    push("Power block",kind==="gas"?"2×1 CCGT":kind==="coal"?"Subcritical steam":"Stoker / fluidized-bed","GT + ST + HRSG");
+    push("Exhaust stack",stack,"flue-gas dispersion");
+    push("Cooling system",ct.split(" (")[0],ct.match(/\((.*)\)/)?.[1]||"");
+    push("Plant footprint","~"+fmt(clamp(mw/12,8,60),0)+" ha","incl. fuel yard");
+    dim("Stack height",stack);
+    dim("Cooling tower height",ct);
+    dim("Turbine hall","42 × 22 × 17 m");
+    if(kind==="gas")dim("Gas supply pressure","30–70 bar");
+    if(kind==="coal")dim("Coal stockpile","30-day live capacity");
+    if(kind==="bio")dim("Feedstock silos","3 × 12 m dia.");
+  }
+  // shared balance of plant
+  push("Step-up transformers","3 banks","to "+(kind==="hydro"?"230":"138")+" kV");
+  push("BESS",fmt(Math.max(1,Math.round(mw*0.25/3.5)))+" containers","40 ft, ~3.5 MWh each");
+  dim("HV lattice tower height","42 m (138 kV)");
+  dim("Step-up transformer","6 × 4 m, 5 m tall");
+  dim("BESS container","12.2 × 2.4 × 2.9 m");
+  dim("Switchyard pad","56 × 40 m");
+  return {S,D};
+}
+
+/* ============================================================
+   3. 3D ENGINEERING SITE MODEL  (Three.js r128)
+   NOTE: never Object.assign onto a mesh .position (read-only) —
+   always mesh.position.set(...). Bug fixed here.
+============================================================ */
+let renderer,scene,camera,rotors=[],labels=[],animId=null,labelsOn=true;
+let cam={theta:0.72,phi:0.86,r:360,tx:0,ty:6,tz:0,tphi:0.86,tr:360};
+const canvas=document.getElementById('viewer');
+
+function initGL(){
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  camera=new THREE.PerspectiveCamera(46,2,.1,4000);
+  let drag=false,px=0,py=0;
+  const xy=e=>e.touches?[e.touches[0].clientX,e.touches[0].clientY]:[e.clientX,e.clientY];
+  const down=e=>{drag=true;[px,py]=xy(e);};
+  const move=e=>{if(!drag)return;const[x,y]=xy(e);cam.theta-=(x-px)*.006;cam.phi=clamp(cam.phi-(y-py)*.004,.16,1.45);cam.tphi=cam.phi;px=x;py=y;};
+  const up=()=>drag=false;
+  canvas.addEventListener('mousedown',down);window.addEventListener('mousemove',move);window.addEventListener('mouseup',up);
+  canvas.addEventListener('touchstart',down,{passive:true});canvas.addEventListener('touchmove',move,{passive:true});canvas.addEventListener('touchend',up);
+  canvas.addEventListener('wheel',e=>{e.preventDefault();cam.r=clamp(cam.r*(1+e.deltaY*.001),80,1100);cam.tr=cam.r;},{passive:false});
+}
+const M=(c,r=.85,m=.1,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
+function add(geo,mat,x,y,z,parent){const e=new THREE.Mesh(geo,mat);e.position.set(x,y,z);e.castShadow=e.receiveShadow=true;(parent||scene).add(e);return e;}
+const B=(w,h,d,c,x,y,z,p)=>add(new THREE.BoxGeometry(w,h,d),c.isMaterial?c:M(c),x,y,z,p);
+const C=(rt,rb,h,c,x,y,z,seg=12,p)=>add(new THREE.CylinderGeometry(rt,rb,h,seg),c.isMaterial?c:M(c),x,y,z,p);
+function poly(points,c,op=1){const g=new THREE.BufferGeometry().setFromPoints(points);
+  return scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:c,transparent:op<1,opacity:op}))),g;}
+function label(text,x,y,z,scale=1,color="#EAF1F7",accent="#FFB23E"){
+  const pad=18,fs=46,cv=document.createElement('canvas'),c=cv.getContext('2d');
+  c.font=`600 ${fs}px Chakra Petch,Inter,sans-serif`;const w=Math.ceil(c.measureText(text).width)+pad*2;
+  cv.width=w;cv.height=fs+pad*1.4;const g=cv.getContext('2d');
+  g.fillStyle="rgba(7,12,18,.82)";g.strokeStyle=accent;g.lineWidth=3;
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();};
+  rr(2,2,w-4,cv.height-4,9);g.fill();g.stroke();
+  g.font=`600 ${fs}px Chakra Petch,Inter,sans-serif`;g.fillStyle=color;g.textBaseline="middle";g.fillText(text,pad,cv.height/2+1);
+  const tex=new THREE.CanvasTexture(cv);tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
+  sp.position.set(x,y,z);const s=scale*9;sp.scale.set(s*cv.width/cv.height,s,1);sp.renderOrder=999;
+  scene.add(sp);labels.push(sp);return sp;
+}
+/* terrain with contour + road topo texture */
+const TER=470;
+function H(x,z){let h=7*Math.sin(x*.011)*Math.cos(z*.014)+4*Math.sin((x+z)*.017)+2.5*Math.cos(x*.03-z*.022);
+  return h*clamp((Math.hypot(x,z)-150)/150,0,1);}
+function onRoad(x,z){const seg=(ax,az,bx,bz,wd)=>{const dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1;
+  let t=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1);return Math.hypot(x-(ax+t*dx),z-(az+t*dz))<wd;};
+  return seg(0,150,0,470,7)||seg(0,150,0,-50,6)||seg(0,40,95,40,5)||seg(0,40,-15,95,4);}
+function topo(groundC){
+  const N=512,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d');
+  const img=g.createImageData(N,N),base=new THREE.Color(groundC);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i/N-.5)*2*TER,z=(j/N-.5)*2*TER,h=H(x,z);
+    let r=base.r*255,gg=base.g*255,b=base.b*255;const sh=1+h*.016;r*=sh;gg*=sh;b*=sh;
+    const h2=H(x+2*TER/N,z),h3=H(x,z+2*TER/N);
+    if(Math.floor(h/2)!==Math.floor(h2/2)||Math.floor(h/2)!==Math.floor(h3/2)){r*=.5;gg*=.5;b*=.5;}
+    if(onRoad(x,z)){r=58;gg=68;b=80;}else if(Math.hypot(x,z)<150){r=base.r*255*1.08;gg=base.g*255*1.05;b=base.b*255}
+    const k=(j*N+i)*4;img.data[k]=r;img.data[k+1]=gg;img.data[k+2]=b;img.data[k+3]=255;}
+  g.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t;}
+function baseScene(sky,groundC){
+  scene=new THREE.Scene();scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,440,1500);
+  const sun=new THREE.DirectionalLight(0xfff1da,1.25);sun.position.set(170,230,120);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-300,right:300,top:300,bottom:-300,far:950});sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun,new THREE.AmbientLight(0x8298ae,.5),new THREE.HemisphereLight(sky,groundC,.42));
+  const geo=new THREE.PlaneGeometry(2*TER,2*TER,150,150),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++)p.setZ(i,H(p.getX(i),-p.getY(i)));
+  geo.computeVertexNormals();
+  const grd=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:topo(groundC),roughness:1}));
+  grd.rotation.x=-Math.PI/2;grd.receiveShadow=true;scene.add(grd);
+  rotors=[];labels=[];
+}
+/* balance-of-plant */
+function transformer(x,z,r=0){const g=new THREE.Group();
+  B(5.5,4,3.5,0x7d8894,0,2,0,g);
+  for(let i=0;i<5;i++)B(.25,3.4,3.6,0x6b7682,-2.4+i*1.2,2,2,g);
+  for(let i=0;i<3;i++)C(.22,.3,1.8,0xc8b78f,-1.4+i*1.4,5,0,8,g);
+  B(1.6,1.2,1.6,0x97a3af,2.2,4.6,-.6,g);g.position.set(x,0,z);g.rotation.y=r;scene.add(g);}
+function switchyard(cx,cz){
+  B(56,.3,40,0xa9b1ba,cx,.15,cz);
+  for(let rr=0;rr<2;rr++){const zz=cz-10+rr*20;
+    for(let i=0;i<4;i++)C(.3,.3,12,0x8d99a6,cx-21+i*14,6,zz,8);
+    B(44,.6,.6,0x8d99a6,cx,12,zz);
+    for(let i=0;i<6;i++)C(.18,.18,2.2,0x445468,cx-17.5+i*7,10.8,zz,6);}
+  for(let i=0;i<3;i++){C(.5,.5,3.2,0xd9dee4,cx-12+i*12,1.9,cz,10);C(.3,.3,2,0xc8b78f,cx-12+i*12,4.5,cz,8);}
+  transformer(cx-16,cz+14);transformer(cx,cz+14);transformer(cx+16,cz+14);
+  B(5,2.6,3,0xd5dbe1,cx+22,1.45,cz-12);
+  label("SWITCHYARD · 138 kV",cx,25,cz,1,"#EAF1F7","#5BD0E6");
+  label("STEP-UP XFMRS",cx,11,cz+19,.66,"#EAF1F7","#5BD0E6");
+}
+function tower(x,z,h=42){const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.7,2.7,h,4,1,true),new THREE.MeshStandardMaterial({color:0x9aa6b2,wireframe:true,roughness:.7,metalness:.4}));
+  body.position.y=h/2;g.add(body);
+  const core=add(new THREE.CylinderGeometry(.25,.9,h,4),M(0x8d99a6,.7,.4),0,h/2,0,g);
+  [[h-4,9],[h-10,12],[h-16,9]].forEach(([yy,w])=>{B(w,.5,.5,0x8d99a6,0,yy,0,g);
+    [-w/2+.4,w/2-.4].forEach(a=>C(.14,.14,1.6,0x445468,a,yy-1,0,6,g));});
+  g.position.set(x,H(x,z),z);scene.add(g);return[x,z,h];}
+function transmission(from,to,n=5){
+  const pts=[];for(let i=0;i<n;i++){const t=i/(n-1);pts.push([from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t]);}
+  pts.forEach(p=>tower(p[0],p[1]));
+  for(let s=0;s<pts.length-1;s++){const[ax,az]=pts[s],[bx,bz]=pts[s+1],ya=H(ax,az),yb=H(bx,bz),len=Math.hypot(bx-ax,bz-az);
+    const dx=bz-az,dz=-(bx-ax),L=Math.hypot(dx,dz)||1;
+    [[-4.2,38],[4.2,38],[-5.6,32],[5.6,32],[-4.2,26],[4.2,26]].forEach(([off,hh])=>{
+      const ox=dx/L*off,oz=dz/L*off;const p0=new THREE.Vector3(ax+ox,ya+hh,az+oz),p1=new THREE.Vector3(bx+ox,yb+hh,bz+oz);
+      const mid=p0.clone().lerp(p1,.5);mid.y-=len*.06;
+      poly(new THREE.QuadraticBezierCurve3(p0,mid,p1).getPoints(14),0x3a4656);});}
+}
+function controlBuildings(cx,cz){
+  B(16,5,9,0xdfe6ec,cx,2.5,cz);B(16.4,.5,9.4,0x97a3af,cx,5.3,cz);
+  for(let i=0;i<5;i++)B(1.8,1.4,.1,M(0x5BD0E6,.3,.2,{emissive:0x12414e,emissiveIntensity:.6}),cx-6+i*3,3,cz+4.56);
+  B(10,7,8,0xc9d2da,cx+18,3.5,cz-2);
+  const mg=new THREE.Group();C(.18,.3,16,0x8d99a6,0,8,0,6,mg);
+  const dish=add(new THREE.SphereGeometry(1.6,12,8,0,6.28,0,1.57),M(0xe8edf2,.4,.4),.8,13.5,0,mg);dish.rotation.x=-1;
+  B(.1,3,.1,0xe8edf2,0,17,0,mg);mg.position.set(cx+21,7,cz-2);scene.add(mg);
+  label("CONTROL & MONITORING",cx,10,cz,.66,"#EAF1F7","#5BD0E6");
+  label("SCADA OPERATIONS",cx+18,17,cz-2,.66,"#EAF1F7","#5BD0E6");
+}
+function bess(cx,cz,rows=2){for(let r=0;r<rows;r++)for(let i=0;i<4;i++){
+  B(6.1,2.9,2.5,0xd9dee4,cx+i*7.4,1.45,cz+r*5.5);B(6.15,.55,2.55,0x5BD0E6,cx+i*7.4,2.6,cz+r*5.5);
+  B(1.2,1.6,2,0x7d8894,cx+i*7.4+3.6,.9,cz+r*5.5);}
+  label("BESS · BATTERY STORAGE",cx+11,9,cz+3,.66,"#EAF1F7","#5BD0E6");}
+function omFacility(cx,cz){B(18,6,12,0xb9c4cf,cx,3,cz);
+  const roof=C(6.2,6.2,18,0x97a3af,cx,6.8,cz,3);roof.rotation.z=Math.PI/2;roof.scale.set(1,1,.5);
+  for(let i=0;i<2;i++){B(3.4,1.4,1.6,0xE8694A,cx-12,.9,cz-3+i*4);B(1.2,1.1,1.5,0xd9dee4,cx-13.4,1,cz-3+i*4);}
+  label("O&M / MAINTENANCE",cx,11,cz,.62,"#EAF1F7","#5BD0E6");}
+function fence(){const R=148,n=64,fm=M(0x8d99a6,.6,.5,{transparent:true,opacity:.32,side:THREE.DoubleSide});
+  for(let i=0;i<n;i++){const a1=i/n*6.283,a2=(i+1)/n*6.283;
+    if(Math.abs((a1+a2)/2-1.5708)<.06)continue;
+    const x1=Math.cos(a1)*R,z1=Math.sin(a1)*R,x2=Math.cos(a2)*R,z2=Math.sin(a2)*R;
+    C(.12,.12,3,0x8d99a6,x1,1.5+H(x1,z1),z1,6);
+    const pn=new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(x2-x1,z2-z1),2.4),fm);
+    pn.position.set((x1+x2)/2,1.7+H((x1+x2)/2,(z1+z2)/2),(z1+z2)/2);pn.lookAt(0,pn.position.y,0);scene.add(pn);}
+  B(4,2.6,3,0xdfe6ec,8,1.3,147);B(.3,1.2,7,0xE8694A,-1,2.2,148);C(.2,.2,2.4,0x9aa6b2,-4.5,1.2,148,8);
+  label("SITE ENTRANCE / SECURITY",4,8,151,.6,"#EAF1F7","#5BD0E6");}
+function weatherStation(x,z){const g=new THREE.Group();
+  C(.12,.2,12,0xe8edf2,0,6,0,6,g);B(1.4,1,1,0xd9dee4,0,1,1,g);B(2.4,.08,.08,0x9aa6b2,0,9,0,g);
+  const cups=new THREE.Group();for(let i=0;i<3;i++)add(new THREE.SphereGeometry(.22,8,8),M(0xE8694A),Math.cos(i*2.094)*.7,0,Math.sin(i*2.094)*.7,cups);
+  cups.position.set(1.2,9.4,0);g.add(cups);rotors.push(cups);B(.06,1.6,.06,0xe8edf2,0,12.6,0,g);
+  g.position.set(x,H(x,z),z);scene.add(g);label("WEATHER STATION",x,16,z,.58,"#EAF1F7","#5BD0E6");}
+function water(x,z,kind){
+  if(kind==="pond"){const pn=new THREE.Mesh(new THREE.CircleGeometry(14,28),M(0x3d6fb0,.15,.4));pn.rotation.x=-Math.PI/2;pn.position.set(x,.25,z);scene.add(pn);
+    const rim=new THREE.Mesh(new THREE.RingGeometry(14,15.4,28),M(0x97a3af));rim.rotation.x=-Math.PI/2;rim.position.set(x,.28,z);scene.add(rim);
+    B(4,2.4,3,0xb9c4cf,x+16,1.3,z);label("COOLING / WATER POND",x,8,z,.6,"#EAF1F7","#5BD0E6");}
+  else{C(3,3,5,0xd9dee4,x,2.5,z,18);C(3.05,3.05,.5,0x4F86F7,x,4.9,z,18);B(3,2,2.4,0xb9c4cf,x+5,1,z);
+    label("WATER / FIRE STORAGE",x,9,z,.58,"#EAF1F7","#5BD0E6");}}
+function cityGrid(){const cx=330,cz=-300;
+  for(let i=0;i<26;i++){const w=5+Math.random()*7,h=6+Math.random()*22,d=5+Math.random()*7,x=cx-40+Math.random()*85,z=cz-30+Math.random()*70;
+    B(w,h,d,M(0x55606d,.8,0,{emissive:0x2a3340,emissiveIntensity:.5}),x,H(x,z)+h/2,z);}
+  label("CITY LOAD CENTER",cx,52,cz,.95,"#EAF1F7","#FFB23E");
+  const ix=360,iz=-120;for(let i=0;i<5;i++)B(12,7,9,0x6e7884,ix-10+(i%3)*14,H(ix,iz)+3.5,iz+Math.floor(i/3)*14);
+  C(1,1.4,20,0xc7ced6,ix+18,H(ix,iz)+10,iz,10);label("INDUSTRIAL ZONE",ix,26,iz,.66,"#EAF1F7","#FFB23E");
+  transmission([118,28],[300,-268],5);label("HV TRANSMISSION → GRID",205,48,-120,.78,"#EAF1F7","#5BD0E6");}
+/* generation */
+function solar(n,cx,cz,span){const rows=Math.max(4,Math.round(Math.sqrt(n*.6))),cols=Math.ceil(n/rows);
+  const pg=new THREE.BoxGeometry(4.6,.12,2.2),pm=M(0x16335f,.3,.6),lm=M(0x9aa6b2);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){if(r*cols+c>=n)break;
+    const x=cx-span/2+c*(span/cols),z=cz-span/2.6+r*(span/1.3/rows);
+    const p=add(pg,pm,x,1.5,z);p.rotation.x=-.42;add(new THREE.CylinderGeometry(.07,.07,1.1),lm,x,.55,z);
+    if(c%6===3&&r%3===1)B(1.6,1.5,1.2,0xd9dee4,x,.85,z+2.2);}
+  label("SOLAR PV ARRAYS · SINGLE-AXIS TRACKERS",cx,16,cz,.82);}
+function turbine(x,z,h=26){const g=new THREE.Group();
+  C(.55,1.2,h,0xeef2f6,0,h/2,0,12,g);B(3.2,1.7,1.7,0xdfe6ec,.4,h,0,g);
+  const hub=new THREE.Group();hub.position.set(2.1,h,0);
+  for(let i=0;i<3;i++){const bl=add(new THREE.BoxGeometry(.26,h*.62,1.15),M(0xf4f7fa,.55),0,0,0,hub);bl.geometry=bl.geometry.clone();bl.geometry.translate(0,h*.31,0);bl.rotation.z=i*2.094;}
+  hub.rotation.y=Math.PI/2;g.add(hub);rotors.push(hub);const y=H(x,z);g.position.set(x,y,z);scene.add(g);
+  B(2.2,.5,2.2,0xb9c4cf,x+3.2,y+.25,z);}
+function windFarm(n){const per=Math.ceil(Math.sqrt(n));let k=0;
+  for(let r=0;r<per&&k<n;r++)for(let c=0;c<per&&k<n;c++,k++)turbine(-115+c*(190/Math.max(per-1,1))+(r%2)*9,-95+r*(160/Math.max(per-1,1)),24+Math.random()*5);
+  label("WIND TURBINE ARRAY · Ø130 m · HUB 100 m",-20,58,-40,.82);}
+function hydroWorks(){const w=M(0x3d6fb0,.12,.45);
+  const res=new THREE.Mesh(new THREE.PlaneGeometry(300,180),w);res.rotation.x=-Math.PI/2;res.position.set(-20,14,-235);scene.add(res);
+  const dam=add(new THREE.CylinderGeometry(95,100,26,48,1,true,-.45,.9),M(0xc9cfd4,.85),-20,13,-150,0);scene.add(dam);
+  B(8,4,30,0xb9c4cf,-20,26,-148);for(let i=-1;i<=1;i++){const p=C(1.5,1.5,26,0x8d99a6,-20+i*11,8,-122,10);p.rotation.x=1;}
+  B(34,9,15,0xdfe6ec,-20,4.5,-104);for(let i=-1;i<=1;i++)rotors.push(C(2.4,2.4,2.6,0x4F86F7,-20+i*10,10.3,-104,16));
+  const tail=new THREE.Mesh(new THREE.PlaneGeometry(46,110),w);tail.rotation.x=-Math.PI/2;tail.position.set(-20,.5,-40);scene.add(tail);
+  label("ARCH DAM · 90 m × 420 m",-20,44,-160,.85);label("POWERHOUSE · 3× FRANCIS",-20,18,-98,.66);label("PENSTOCKS · Ø6.5 m",-46,21,-122,.58);}
+function thermalWorks(kind){const acc=kind==="gas"?0xE8694A:kind==="coal"?0x55585e:0x74B36A;
+  B(42,17,22,0xd5dbe1,-55,8.5,-15);B(43,1,23,0x97a3af,-55,17.5,-15);
+  for(let i=0;i<(kind==="gas"?1:2);i++){C(1.7,2.3,kind==="coal"?40:30,0xc7ced6,-70+i*9,kind==="coal"?20:15,-30,14);C(1.8,1.8,2.2,acc,-70+i*9,kind==="coal"?40:30,-30,14);}
+  const pts=[];for(let i=0;i<=14;i++){const t=i/14;pts.push(new THREE.Vector2(10-6.4*Math.sin(t*Math.PI*.78)+2.2*t,t*(kind==="coal"?34:18)));}
+  for(let i=0;i<2;i++){const ct=add(new THREE.LatheGeometry(pts,30),M(0xcfd6dd,.95),-18,0,-52+i*30,0);scene.add(ct);}
+  label(kind==="coal"?"COOLING TOWERS · 165 m":"COOLING CELLS",-18,kind==="coal"?44:26,-38,.66);
+  if(kind==="gas"){for(let i=0;i<3;i++)C(4.6,4.6,7.5,0xe8edf2,-95,3.75,-26+i*13,18);const pp=C(.7,.7,70,acc,-95,1.2,8,10);pp.rotation.z=Math.PI/2;label("GAS METERING & TANKS",-95,14,-14,.6);}
+  else if(kind==="coal"){const pile=add(new THREE.ConeGeometry(13,8,20),M(0x26262b),-100,4,-2,0);scene.add(pile);const cv=B(40,.9,2.2,0x8d99a6,-78,7,-9);cv.rotation.z=.12;cv.rotation.y=-.32;label("COAL STOCKPILE + CONVEYOR",-100,16,-2,.6);}
+  else{for(let i=0;i<3;i++){C(3.6,3.6,13,0xbfd8ad,-95,6.5,-26+i*11,16);add(new THREE.ConeGeometry(3.7,2.6,16),M(0x74B36A),-95,14.3,-26+i*11,0);}label("BIOMASS FEEDSTOCK SILOS",-95,21,-15,.6);}
+  label(kind==="gas"?"COMBINED-CYCLE POWER BLOCK · STACK 65 m":kind==="coal"?"STEAM POWER BLOCK · STACK 120 m":"BIOMASS POWER BLOCK",-55,kind==="coal"?46:26,-15,.82);}
+
+const LEGENDS={
+  solar:[["#16335f","PV arrays + trackers"],["#5BD0E6","BESS"],["#a9b1ba","Switchyard + XFMRs"],["#9aa6b2","HV transmission"],["#dfe6ec","Control / SCADA"]],
+  wind:[["#eef2f6","Turbines"],["#a9b1ba","Switchyard + XFMRs"],["#9aa6b2","HV transmission"],["#dfe6ec","Control / SCADA"],["#5BD0E6","BESS"]],
+  hydro:[["#c9cfd4","Dam + penstocks"],["#3d6fb0","Reservoir / tailrace"],["#a9b1ba","Switchyard"],["#9aa6b2","HV transmission"],["#dfe6ec","Control / SCADA"]],
+  gas:[["#d5dbe1","Power block"],["#cfd6dd","Cooling"],["#E8694A","Gas infrastructure"],["#a9b1ba","Switchyard"],["#9aa6b2","HV transmission"]],
+  coal:[["#d5dbe1","Power block"],["#26262b","Coal handling"],["#cfd6dd","Cooling towers"],["#a9b1ba","Switchyard"],["#9aa6b2","HV transmission"]],
+  bio:[["#d5dbe1","Power block"],["#bfd8ad","Feedstock silos"],["#cfd6dd","Cooling"],["#a9b1ba","Switchyard"],["#9aa6b2","HV transmission"]],
+  hybrid:[["#16335f","PV arrays"],["#eef2f6","Wind turbines"],["#5BD0E6","BESS"],["#a9b1ba","Switchyard"],["#9aa6b2","HV transmission"]]
+};
+function buildPlant(kind,mw){
+  document.getElementById('vLegend').innerHTML=(LEGENDS[kind]||[]).map(([c,l])=>`<span><i class="dot" style="background:${c}"></i>${l}</span>`).join('');
+  const fb=document.getElementById('viewerFallback');
+  try{
+    if(typeof THREE==="undefined")throw new Error("Three.js unavailable");
+    const t=document.createElement('canvas');if(!(t.getContext('webgl')||t.getContext('experimental-webgl')))throw new Error("WebGL unavailable");
+    if(!renderer)initGL();if(animId)cancelAnimationFrame(animId);
+    canvas.style.display='block';fb.style.display='none';
+    baseScene(kind==="hydro"?0x9db8c8:0xaecbe3, kind==="solar"?0xb9a06a:kind==="hydro"?0x5f6e5a:kind==="wind"?0x8fa37a:0x97a37f);
+    switchyard(95,40);controlBuildings(-18,95);bess(28,92);omFacility(-62,68);fence();weatherStation(-120,40);cityGrid();
+    if(kind==="solar"){solar(clamp(Math.round(mw/1.6),90,360),-55,-15,120);water(-118,-70,"tank");}
+    else if(kind==="wind"){windFarm(clamp(Math.round(mw/25),6,24));water(-118,-70,"tank");}
+    else if(kind==="hydro"){hydroWorks();}
+    else if(kind==="hybrid"){solar(clamp(Math.round(mw*.6/1.8),60,220),-70,15,95);
+      for(let i=0;i<clamp(Math.round(mw*.4/25),4,10);i++)turbine(-105+(i%2)*40,-105+Math.floor(i/2)*42,25);
+      label("WIND ARRAY",-85,52,-80,.72);water(-130,80,"tank");}
+    else{thermalWorks(kind);water(30,-65,"pond");}
+    label(`KHALDOON GRIDSIGHT · ${fmt(mw)} MW`,0,74,0,1.2,"#FFB23E","#FFB23E");
+    cam.theta=.72;cam.phi=cam.tphi=.86;cam.r=cam.tr=(kind==="hydro"?430:netSpan(kind));
+    const loop=()=>{animId=requestAnimationFrame(loop);
+      cam.theta+=.0011;cam.phi+=(cam.tphi-cam.phi)*.08;cam.r+=(cam.tr-cam.r)*.08;
+      rotors.forEach(r=>r.rotation.y+=.05);
+      const w=canvas.clientWidth||900,h=canvas.clientHeight||540;
+      if(canvas.width!==Math.floor(w*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+      camera.position.set(cam.tx+cam.r*Math.sin(cam.phi)*Math.cos(cam.theta),cam.ty+cam.r*Math.cos(cam.phi),cam.tz+cam.r*Math.sin(cam.phi)*Math.sin(cam.theta));
+      camera.lookAt(cam.tx,cam.ty,cam.tz);renderer.render(scene,camera);};
+    loop();
+  }catch(err){console.error("3D fallback:",err);if(animId)cancelAnimationFrame(animId);
+    canvas.style.display='none';fb.style.display='block';fb.innerHTML=schematicSVG(kind,mw);}
+}
+const netSpan=k=>360;
+function setView(mode){if(mode==='top'){cam.tphi=.2;cam.tr=520;}else{cam.tphi=.86;cam.tr=netSpan();}}
+function toggleLabels(){labelsOn=!labelsOn;labels.forEach(l=>l.visible=labelsOn);document.getElementById('lblBtn').textContent=labelsOn?'Labels: ON':'Labels: OFF';}
+
+/* 2D fallback (only if WebGL is unavailable) */
+function schematicSVG(kind,mw){
+  const W=900,H=380;let inner="";
+  const tower=x=>`<g transform="translate(${x},290)"><path d="M0 0 L8 -70 L16 0 M2 -20H14 M4 -42H12" stroke="#8d99a6" stroke-width="2" fill="none"/></g>`;
+  const turb=(x,y,s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><line x1="0" y1="0" x2="0" y2="-90" stroke="#e8edf2" stroke-width="4"/><g transform="translate(0,-90)"><line x2="0" y2="-42" stroke="#f4f7fa" stroke-width="3"/><line x2="36" y2="21" stroke="#f4f7fa" stroke-width="3"/><line x2="-36" y2="21" stroke="#f4f7fa" stroke-width="3"/><circle r="5" fill="#5BD0E6"/></g></g>`;
+  const panel=(x,y)=>`<g transform="translate(${x},${y})"><rect width="38" height="16" rx="2" fill="#16335f" stroke="#5BD0E6" transform="skewX(-18)"/><line x1="14" y1="16" x2="14" y2="26" stroke="#9aa6b2" stroke-width="2"/></g>`;
+  if(kind==="solar"||kind==="hybrid"){for(let r=0;r<4;r++)for(let c=0;c<(kind==="solar"?9:5);c++)inner+=panel(80+c*62,180+r*36);inner+=`<rect x="660" y="250" width="90" height="40" rx="4" fill="#d9dee4"/><rect x="660" y="250" width="90" height="8" fill="#5BD0E6"/>`+tower(790);}
+  if(kind==="wind"||kind==="hybrid"){(kind==="wind"?[150,310,470,630]:[460,580,700]).forEach((x,i)=>inner+=turb(x,300,.8+(i%2)*.18));inner+=tower(820);}
+  if(kind==="hydro")inner+=`<rect y="120" width="380" height="100" fill="#3d6fb0"/><path d="M380 80 L460 80 L500 300 L380 300Z" fill="#c9cfd4"/><line x1="430" y1="180" x2="560" y2="280" stroke="#8d99a6" stroke-width="10"/><rect x="540" y="250" width="180" height="50" rx="4" fill="#dfe6ec"/>`+tower(800);
+  if(kind==="gas"||kind==="coal"||kind==="bio"){const c=kind==="gas"?"#E8694A":kind==="coal"?"#55585e":"#74B36A";inner+=`<rect x="300" y="190" width="240" height="100" rx="4" fill="#d5dbe1"/><rect x="330" y="160" width="18" height="130" fill="#c7ced6"/><rect x="329" y="160" width="20" height="10" fill="${c}"/><path d="M600 290 C614 250 614 220 606 190 L644 190 C636 220 636 250 650 290Z" fill="#cfd6dd"/>`+tower(810);}
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;border-radius:9px" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="#0E1822"/><circle cx="800" cy="70" r="26" fill="#FFB23E" opacity=".9"/><rect y="290" width="${W}" height="90" fill="#16222e"/>${inner}<text x="20" y="34" font-family="monospace" font-size="14" fill="#8DA2B6">Schematic — ${fmt(mw)} MW (3D unavailable on this device)</text></svg>`;
+}
+
+/* ============================================================
+   4. RESULTS RENDER
+============================================================ */
+Chart.defaults.color="#8DA2B6";Chart.defaults.borderColor="#21364A";Chart.defaults.font.family="'Inter',sans-serif";
+let chDemand,chLcoe,chCo2,formulasRendered=false;
+
+function showResults(){
+  const d=analyze(),[a,b]=d.ranked;
+  document.getElementById('inputView').style.display='none';
+  document.getElementById('results').style.display='block';
+  window.scrollTo({top:0,behavior:'instant'});
+  const recName=d.hybrid?`Hybrid ${TECH[a.t].name.replace(" + BESS","")} – ${TECH[b.t].name}`:TECH[a.t].name;
+  const mix=d.hybrid?[[a.t,.6],[b.t,.4]]:[[a.t,1]];
+  const agg=k=>mix.reduce((s,[t,f])=>s+d.out[t][k]*f,0), lcoeMix=mix.reduce((s,[t,f])=>s+d.L[t]*f,0);
+  const totalMW=agg('mw');
+
+  document.getElementById('vOverlay').innerHTML=`
+    <span class="tag">Optimal generation plan</span>
+    <h3>${recName}</h3>
+    <p>Sized to cover ${fmt(d.addEnergy/1e6,2)} TWh/yr of new demand over ${d.H} yr · peak ${fmt(d.peakNow)}→${fmt(d.peakFut)} MW.</p>
+    <div class="ostats">
+      <div><div class="n">${fmt(totalMW)} MW</div><div class="l">Nameplate</div></div>
+      <div><div class="n">$${fmt(lcoeMix,0)}</div><div class="l">LCOE/MWh</div></div>
+      <div><div class="n">${fmt(agg('co2'))} kt</div><div class="l">CO₂/yr</div></div>
+    </div>`;
+
+  document.getElementById('suitBars').innerHTML=d.ranked.map(({t,ci},i)=>{const T=TECH[t];
+    return `<div class="srow"><div class="lab"><span><span class="rankno">${String(i+1).padStart(2,'0')}</span><i class="dot" style="background:${T.color}"></i>${T.name}</span><b>${fmt(ci*100,1)}</b></div><div class="track"><i style="width:${ci*100}%;background:${T.color}"></i></div></div>`}).join('');
+
+  document.getElementById('whyBox').innerHTML=`The engine evaluates all six technologies against your weighted criteria. <b style="color:${TECH[a.t].color}">${TECH[a.t].name}</b> earns the highest TOPSIS closeness (Cᵢ = ${a.ci.toFixed(3)}) given a capacity factor of ${fmt(d.cf[a.t]*100)}%, an LCOE of $${fmt(d.L[a.t],0)}/MWh and ${TECH[a.t].co2.toFixed(3)} tCO₂/MWh.${d.hybrid?` <b style="color:${TECH[b.t].color}">${TECH[b.t].name}</b> lands within 10% (Cᵢ = ${b.ci.toFixed(3)}), so a 60/40 hybrid is recommended to firm the combined output profile and smooth intermittency.`:` It clears the runner-up, ${TECH[b.t].name}, by ${fmt((a.ci-b.ci)/b.ci*100,1)}%.`}`;
+
+  // specs + dimensions
+  const sp=plantSpecs(d.hybrid?"hybrid":a.t,totalMW);
+  document.getElementById('specTitle').textContent=`Engineering specifications — ${recName}`;
+  document.getElementById('specGrid').innerHTML=sp.S.map(s=>`<div class="spec"><div class="k">${s.k}</div><div class="v">${s.v}</div>${s.note?`<div class="note">${s.note}</div>`:''}</div>`).join('');
+  document.getElementById('dimList').innerHTML=sp.D.map(x=>`<div class="dimrow"><span class="name">${x.name}</span><span class="leader"></span><b>${x.v}</b></div>`).join('');
+
+  // demand chart
+  if(chDemand)chDemand.destroy();
+  try{chDemand=new Chart(document.getElementById('chDemand'),{type:'line',
+    data:{labels:d.labels,datasets:[
+      {label:'Historical (MW)',data:d.hist,borderColor:'#8DA2B6',pointRadius:0,borderWidth:2},
+      {label:'Forecast',data:d.fc,borderColor:'#FFB23E',borderDash:[6,4],pointRadius:0,borderWidth:2,fill:{target:'origin'},backgroundColor:'rgba(255,178,62,.06)'}]},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{title:{display:true,text:'MW'}}}}});}catch(e){console.error(e);}
+
+  // econ charts + table
+  const ids=Object.keys(TECH);
+  if(chLcoe)chLcoe.destroy();if(chCo2)chCo2.destroy();
+  try{
+    chLcoe=new Chart(document.getElementById('chLcoe'),{type:'bar',data:{labels:ids.map(t=>TECH[t].name),datasets:[{data:ids.map(t=>d.L[t]),backgroundColor:ids.map(t=>TECH[t].color+'CC'),borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},maintainAspectRatio:false,scales:{x:{title:{display:true,text:'$/MWh'}}}}});
+    chCo2=new Chart(document.getElementById('chCo2'),{type:'bar',data:{labels:ids.map(t=>TECH[t].name),datasets:[{data:ids.map(t=>TECH[t].co2),backgroundColor:ids.map(t=>TECH[t].color+'CC'),borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},maintainAspectRatio:false,scales:{x:{title:{display:true,text:'tCO₂/MWh'}}}}});
+  }catch(e){console.error(e);}
+  document.getElementById('econTable').innerHTML=`<tr><th>Technology</th><th>Cᵢ</th><th>MW</th><th>CF</th><th>LCOE $/MWh</th><th>CAPEX $M</th><th>NPV $M</th><th>Payback yr</th><th>CO₂ kt/yr</th></tr>`+
+    d.ranked.map(({t,ci})=>{const T=TECH[t],e=d.out[t];return `<tr><td class="t"><i class="dot" style="background:${T.color}"></i>${T.name}</td><td><b>${ci.toFixed(3)}</b></td><td>${fmt(e.mw)}</td><td>${fmt(d.cf[t]*100)}%</td><td>${fmt(d.L[t],1)}</td><td>${fmt(e.capex)}</td><td style="color:${e.npv>=0?'var(--good)':'var(--bad)'}">${fmt(e.npv)}</td><td>${isFinite(e.pb)?fmt(e.pb,1):'—'}</td><td>${fmt(e.co2)}</td></tr>`}).join('');
+
+  if(!formulasRendered){renderFormulas();formulasRendered=true;}
+  buildPlant(d.hybrid?"hybrid":a.t,totalMW);
+}
+
+/* ============================================================
+   5. FORMULA REFERENCE (KaTeX)
+============================================================ */
+const FORMULAS=[
+ {cat:"Resource → power output",items:[
+  {n:"Solar PV power",s:"P_solar",tex:"P = A\\,G\\,\\eta\\,PR",u:"<code>P</code> W · <code>A</code> m² array · <code>G</code> W/m² POA irradiance · <code>η</code> module eff. · <code>PR</code> performance ratio (0.75–0.85)"},
+  {n:"Solar annual energy",s:"E_solar",tex:"E = A\\,H\\,\\eta\\,PR",u:"<code>E</code> kWh/yr · <code>H</code> kWh/m²/yr annual irradiation"},
+  {n:"Wind turbine power",s:"P_wind",tex:"P = \\tfrac{1}{2}\\,\\rho\\,A\\,V^{3}\\,C_p",u:"<code>ρ</code> kg/m³ (≈1.225) · <code>A=πD²/4</code> m² swept · <code>V</code> m/s · <code>C_p</code> power coeff. (Betz max 0.593)"},
+  {n:"Hydro power",s:"P_hydro",tex:"P = \\rho\\,g\\,Q\\,H\\,\\eta",u:"<code>ρ</code>=1000 kg/m³ · <code>g</code>=9.81 m/s² · <code>Q</code> m³/s flow · <code>H</code> m net head · <code>η</code> 0.85–0.92"},
+  {n:"Thermal efficiency",s:"η_th",tex:"\\eta = \\dfrac{3600}{HR}",u:"<code>HR</code> heat rate in kJ/kWh (use 3412 if Btu/kWh) · <code>η</code> dimensionless"},
+  {n:"Air density",s:"ρ",tex:"\\rho = \\dfrac{p}{R\\,T}",u:"<code>p</code> Pa · <code>R</code>=287 J/(kg·K) · <code>T</code> K"},
+ ]},
+ {cat:"Capacity & utilization",items:[
+  {n:"Capacity factor",s:"CF",tex:"CF = \\dfrac{E_{actual}}{P_{rated}\\times 8760}",u:"dimensionless · 8760 h/yr · typical solar 20–30%, wind 30–50%, hydro 40–70%, thermal 70–90%"},
+  {n:"Load factor",s:"LF",tex:"LF = \\dfrac{P_{avg}}{P_{peak}}",u:"dimensionless · >0.8 excellent, 0.6–0.8 good, <0.5 poor"},
+  {n:"Demand factor",s:"DF",tex:"DF = \\dfrac{P_{max,demand}}{P_{connected}}",u:"dimensionless ≤ 1"},
+  {n:"Diversity factor",s:"F_div",tex:"F_{div} = \\dfrac{\\sum P_{max,i}}{P_{max,sys}}",u:"dimensionless ≥ 1"},
+  {n:"Coincidence factor",s:"F_co",tex:"F_{co} = \\dfrac{1}{F_{div}}",u:"dimensionless"},
+  {n:"Reserve margin",s:"RM",tex:"RM = \\dfrac{P_{installed}-P_{peak}}{P_{peak}}",u:"dimensionless · planning target ≈ 0.15"},
+ ]},
+ {cat:"Demand forecasting",items:[
+  {n:"Population growth",s:"P_t",tex:"P_t = P_0\\,(1+r)^{t}",u:"<code>P₀</code> persons · <code>r</code> growth rate /yr · <code>t</code> yr"},
+  {n:"Exponential growth",s:"P_t",tex:"P_t = P_0\\,e^{rt}",u:"continuous-compounding form"},
+  {n:"Peak from average",s:"P_peak",tex:"P_{peak} = \\dfrac{P_{avg}}{LF}",u:"<code>P</code> MW"},
+ ]},
+ {cat:"Economics",items:[
+  {n:"Capital recovery factor",s:"CRF",tex:"CRF = \\dfrac{i\\,(1+i)^{n}}{(1+i)^{n}-1}",u:"<code>i</code> discount rate /yr · <code>n</code> plant life yr · <code>CRF</code> 1/yr"},
+  {n:"Levelized cost of energy",s:"LCOE",tex:"LCOE = \\dfrac{\\sum_t (I_t+M_t+F_t)/(1+r)^t}{\\sum_t E_t/(1+r)^t}",u:"<code>$/MWh</code> · I capital, M O&M, F fuel, E energy each year t"},
+  {n:"LCOE (annualized)",s:"LCOE",tex:"LCOE = \\dfrac{CRF\\cdot CAPEX + FOM}{8760\\cdot CF} + VOM + \\tfrac{fuel}{\\eta}",u:"engine form · <code>$/MWh</code>"},
+  {n:"Net present value",s:"NPV",tex:"NPV = \\sum_{t} \\dfrac{CF_t}{(1+r)^{t}} - I_0",u:"<code>$</code> · <code>CF_t</code> net cash flow yr t · <code>I₀</code> initial cost"},
+  {n:"Internal rate of return",s:"IRR",tex:"0 = \\sum_t \\dfrac{CF_t}{(1+IRR)^t} - I_0",u:"rate making NPV = 0 · dimensionless"},
+  {n:"Payback period",s:"T_pb",tex:"T_{pb} = \\dfrac{CAPEX}{\\text{annual net cash flow}}",u:"<code>yr</code>"},
+ ]},
+ {cat:"Environmental & grid",items:[
+  {n:"CO₂ emissions",s:"m_CO₂",tex:"m_{CO_2} = EF \\times E",u:"<code>EF</code> tCO₂/MWh emission factor · <code>E</code> MWh · <code>m</code> t"},
+  {n:"Transmission loss (3φ)",s:"P_loss",tex:"P_{loss} = 3\\,I^{2}R",u:"<code>I</code> A line current · <code>R</code> Ω per phase · <code>P</code> W"},
+  {n:"Power transfer",s:"P",tex:"P = \\dfrac{V_s V_r}{X}\\sin\\delta",u:"<code>V</code> V · <code>X</code> Ω reactance · <code>δ</code> load angle"},
+  {n:"Transmission tie-in cost",s:"C_tx",tex:"C_{tx} = L \\times c",u:"<code>L</code> km distance to grid · <code>c</code> $/km"},
+  {n:"Terrain slope",s:"θ",tex:"\\theta = \\tan^{-1}\\!\\left(\\dfrac{\\Delta h}{\\Delta d}\\right)",u:"<code>Δh</code> elevation, <code>Δd</code> distance · <code>θ</code> degrees"},
+ ]},
+ {cat:"Multi-criteria decision engine",items:[
+  {n:"Min–max normalization",s:"x'",tex:"x' = \\dfrac{x - x_{min}}{x_{max}-x_{min}}",u:"scales each criterion to 0–1 (dimensionless)"},
+  {n:"AHP consistency",s:"CR",tex:"CR = \\dfrac{CI}{RI},\\;\\; CI = \\dfrac{\\lambda_{max}-n}{n-1}",u:"weights = principal eigenvector · accept if CR < 0.1"},
+  {n:"TOPSIS — vector norm",s:"r_ij",tex:"r_{ij} = \\dfrac{x_{ij}}{\\sqrt{\\sum_i x_{ij}^{2}}}",u:"normalize decision matrix"},
+  {n:"TOPSIS — separation",s:"d_i",tex:"d_i^{\\pm} = \\sqrt{\\sum_j (w_j r_{ij}-v_j^{\\pm})^{2}}",u:"distance to ideal (+) and anti-ideal (−) solutions"},
+  {n:"TOPSIS — closeness",s:"C_i",tex:"C_i = \\dfrac{d_i^{-}}{d_i^{+}+d_i^{-}}",u:"rank technologies by <code>C_i</code> ∈ [0,1] — highest wins"},
+ ]},
+];
+function renderFormulas(){
+  const host=document.getElementById('formulaBody');
+  host.innerHTML=FORMULAS.map(g=>`<div class="fcat"><h3>${g.cat}</h3>`+
+    g.items.map(it=>`<div class="frow"><div class="fname">${it.n}<span class="sym">${it.s}</span></div>
+      <div><div class="fmath" data-tex="${encodeURIComponent(it.tex)}"></div><div class="funits">${it.u}</div></div></div>`).join('')+`</div>`).join('');
+  const draw=()=>document.querySelectorAll('.fmath').forEach(el=>{
+    try{katex.render(decodeURIComponent(el.dataset.tex),el,{displayMode:true,throwOnError:false});}catch(e){el.textContent=decodeURIComponent(el.dataset.tex);}});
+  if(window.katex)draw(); else window.addEventListener('load',draw);
+}
+
+/* ============================================================
+   6. WIRING
+============================================================ */
+document.getElementById('runBtn').onclick=showResults;
+document.getElementById('backBtn').onclick=()=>{document.getElementById('results').style.display='none';document.getElementById('inputView').style.display='block';window.scrollTo({top:0});};
+document.getElementById('lblBtn').onclick=toggleLabels;
+document.getElementById('topBtn').onclick=()=>setView('top');
+document.getElementById('isoBtn').onclick=()=>setView('iso');
+document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabbtn').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');document.getElementById('p-'+b.dataset.p).classList.add('on');});
+</script>
+</body>
+</html>
